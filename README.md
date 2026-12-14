@@ -52,6 +52,24 @@ library from CDN.
 
 Best results: good light, plain background, hand fully inside the frame.
 
+Tip: add `?autostart=1` to the page URL to start the camera as soon as
+the page opens.
+
+## Camera troubleshooting (laptop)
+
+- **Use the HTTPS live link** (GitHub Pages) or `http://localhost`.
+  Opening the downloaded `index.html` file directly blocks the camera.
+- **Permission blocked:** click the camera/lock icon in the address bar
+  → Allow for this site → reload → Start Camera.
+- **Windows:** Settings → Privacy & security → Camera → turn on camera
+  access and allow your browser/desktop apps.
+- **Camera busy:** close Zoom / Teams / Meet / Windows Camera app and
+  other tabs using the camera, then try again.
+- **Wrong camera:** use the Camera dropdown on the page to pick the
+  laptop webcam, then Start Camera.
+- The status line under the video shows which camera opened and at what
+  resolution, so you can confirm the laptop camera is the one running.
+
 ## How it works
 
 ```

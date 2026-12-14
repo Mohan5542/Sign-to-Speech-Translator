@@ -1,15 +1,19 @@
 /**
  * Sign-to-Speech Translator — camera, gesture hold-to-confirm, and speech.
  *
- * Flow: camera frame -> MediaPipe Hands (21 landmarks) -> SignGestures.classify
- * -> same gesture held ~900 ms -> speak phrase + show it + add to history.
- * The hold step stops half-formed gestures from speaking wrong words.
+ * Camera access uses the browser's native getUserMedia directly (no
+ * MediaPipe camera helper), with constraint fallbacks and a camera
+ * picker, so laptop webcams work reliably:
+ *   1280x720 front camera -> 640x480 -> any available camera.
+ *
+ * Flow: camera frame -> MediaPipe Hands (21 landmarks) ->
+ * SignGestures.classify -> same gesture held ~900 ms -> speak phrase.
  */
 (function () {
   "use strict";
 
-  var HOLD_MS = 900;       // gesture must stay stable this long to speak
-  var COOLDOWN_MS = 1600;  // gap before the same gesture can speak again
+  var HOLD_MS = 900;
+  var COOLDOWN_MS = 1600;
 
   var video = document.getElementById("video");
   var canvas = document.getElementById("overlay");
@@ -27,10 +31,14 @@
   var clearBtn = document.getElementById("clearBtn");
   var guideEl = document.getElementById("guide");
   var historyEl = document.getElementById("history");
+  var cameraSelect = document.getElementById("cameraSelect");
+  var cameraHelp = document.getElementById("cameraHelp");
 
-  var camera = null;
+  var stream = null;
   var hands = null;
   var running = false;
+  var frameBusy = false;
+  var rafId = null;
   var voiceOn = true;
   var lastPhrase = "";
   var candidateId = null;
@@ -39,6 +47,26 @@
   var lastSpokenAt = 0;
 
   function setStatus(text) { statusEl.textContent = text; }
+
+  function showCameraHelp(title, steps) {
+    cameraHelp.hidden = false;
+    cameraHelp.innerHTML = "";
+    var strong = document.createElement("strong");
+    strong.textContent = title;
+    cameraHelp.appendChild(strong);
+    var ol = document.createElement("ol");
+    steps.forEach(function (s) {
+      var li = document.createElement("li");
+      li.textContent = s;
+      ol.appendChild(li);
+    });
+    cameraHelp.appendChild(ol);
+  }
+
+  function hideCameraHelp() {
+    cameraHelp.hidden = true;
+    cameraHelp.innerHTML = "";
+  }
 
   function speak(phrase) {
     lastPhrase = phrase;
@@ -86,6 +114,7 @@
   }
 
   function onResults(results) {
+    if (!running) return;
     canvas.width = video.videoWidth || 640;
     canvas.height = video.videoHeight || 480;
     ctx.save();
@@ -101,7 +130,7 @@
     if (!landmarks) {
       candidateId = null;
       holdRing.hidden = true;
-      setStatus("No hand seen. Show one hand to the camera.");
+      setStatus("Camera on — no hand seen. Show one hand to the camera.");
       return;
     }
 
@@ -135,22 +164,45 @@
     }
   }
 
-  function startCamera() {
-    if (!window.Hands || !window.Camera) {
-      setStatus("Gesture library could not load. Check your internet connection and reload the page.");
-      return;
-    }
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setStatus("Camera is not available here. Open this page on HTTPS or localhost.");
-      return;
-    }
+  var handsBase = "https://cdn.jsdelivr.net/npm/@mediapipe/hands/";
 
-    startBtn.disabled = true;
-    setStatus("Starting camera… allow camera permission if asked.");
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = src;
+      s.crossOrigin = "anonymous";
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
 
+  /** Load MediaPipe from jsDelivr, falling back to unpkg if needed. */
+  async function ensureLibraries() {
+    if (window.Hands) return true;
+    var bases = [
+      "https://cdn.jsdelivr.net/npm/@mediapipe/",
+      "https://unpkg.com/@mediapipe/"
+    ];
+    for (var i = 0; i < bases.length; i++) {
+      try {
+        if (!window.drawConnectors) await loadScript(bases[i] + "drawing_utils/drawing_utils.js");
+        await loadScript(bases[i] + "hands/hands.js");
+        if (window.Hands) {
+          handsBase = bases[i] + "hands/";
+          return true;
+        }
+      } catch (e) { /* try next CDN */ }
+    }
+    return !!window.Hands;
+  }
+
+  function initHands() {
+    if (hands) return true;
+    if (!window.Hands) return false;
     hands = new Hands({
       locateFile: function (file) {
-        return "https://cdn.jsdelivr.net/npm/@mediapipe/hands/" + file;
+        return handsBase + file;
       }
     });
     hands.setOptions({
@@ -160,34 +212,167 @@
       minTrackingConfidence: 0.6
     });
     hands.onResults(onResults);
+    return true;
+  }
 
-    camera = new Camera(video, {
-      onFrame: function () {
-        if (running) return hands.send({ image: video });
-      },
-      width: 640,
-      height: 480
+  function frameLoop() {
+    if (!running) return;
+    rafId = requestAnimationFrame(frameLoop);
+    if (frameBusy || !hands || video.readyState < 2) return;
+    frameBusy = true;
+    hands.send({ image: video }).then(function () {
+      frameBusy = false;
+    }).catch(function () {
+      frameBusy = false;
     });
+  }
 
-    running = true;
-    camera.start().then(function () {
+  function stopStream() {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+    if (stream) {
+      stream.getTracks().forEach(function (t) { t.stop(); });
+      stream = null;
+    }
+    video.srcObject = null;
+  }
+
+  async function openCamera(deviceId) {
+    var attempts = [];
+    if (deviceId) {
+      attempts.push({ video: { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    }
+    attempts.push({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: false });
+    attempts.push({ video: { width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    attempts.push({ video: true, audio: false });
+
+    var lastError = null;
+    for (var i = 0; i < attempts.length; i++) {
+      try {
+        return await navigator.mediaDevices.getUserMedia(attempts[i]);
+      } catch (err) {
+        lastError = err;
+        // Permission denied will not change with different constraints.
+        if (err.name === "NotAllowedError" || err.name === "SecurityError") throw err;
+      }
+    }
+    throw lastError;
+  }
+
+  async function listCameras(activeDeviceId) {
+    try {
+      var devices = await navigator.mediaDevices.enumerateDevices();
+      var cams = devices.filter(function (d) { return d.kind === "videoinput"; });
+      var current = cameraSelect.value;
+      cameraSelect.innerHTML = '<option value="">Default camera</option>';
+      cams.forEach(function (cam, i) {
+        var opt = document.createElement("option");
+        opt.value = cam.deviceId;
+        opt.textContent = cam.label || ("Camera " + (i + 1));
+        cameraSelect.appendChild(opt);
+      });
+      cameraSelect.value = activeDeviceId || current || "";
+    } catch (e) { /* picker is optional; default camera still works */ }
+  }
+
+  function cameraErrorHelp(err) {
+    if (!window.isSecureContext) {
+      showCameraHelp("Camera needs a secure page.", [
+        "Open the live HTTPS link (GitHub Pages), not the downloaded file.",
+        "Or run it on http://localhost on your laptop."
+      ]);
+      setStatus("Camera blocked: this page is not on HTTPS or localhost.");
+      return;
+    }
+    if (err.name === "NotAllowedError" || err.name === "SecurityError") {
+      showCameraHelp("Camera permission is blocked.", [
+        "Click the camera / lock icon in the browser address bar and choose Allow for this site.",
+        "On Windows: Settings → Privacy & security → Camera → turn on camera access and allow desktop apps / your browser.",
+        "Then reload this page and tap Start Camera again."
+      ]);
+      setStatus("Camera permission blocked. Allow it in the address bar, then try again.");
+    } else if (err.name === "NotFoundError" || err.name === "OverconstrainedError") {
+      showCameraHelp("No camera was found.", [
+        "Check the laptop camera is not disabled (some laptops have a camera shutter or Fn key).",
+        "If you have more than one camera, pick it from the Camera dropdown and tap Start Camera."
+      ]);
+      setStatus("No camera found on this device.");
+    } else if (err.name === "NotReadableError" || err.name === "AbortError") {
+      showCameraHelp("Camera is busy or could not start.", [
+        "Close other apps using the camera (Zoom, Teams, Meet, Windows Camera app).",
+        "Close other browser tabs using the camera, then tap Start Camera again.",
+        "If it still fails, restart the browser once."
+      ]);
+      setStatus("Camera is busy in another app. Close it and try again.");
+    } else {
+      showCameraHelp("Camera could not start (" + err.name + ").", [
+        "Reload the page and tap Start Camera again.",
+        "Try Chrome or Edge on the laptop."
+      ]);
+      setStatus("Camera could not start (" + err.name + ").");
+    }
+  }
+
+  async function startCamera() {
+    hideCameraHelp();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      cameraErrorHelp({ name: "NotFoundError" });
+      return;
+    }
+    startBtn.disabled = true;
+    setStatus("Starting camera… click Allow if the browser asks.");
+
+    try {
+      stopStream();
+      stream = await openCamera(cameraSelect.value || "");
+      video.srcObject = stream;
+      video.muted = true;
+      video.playsInline = true;
+      video.autoplay = true;
+      // Some browsers keep play() pending until frames arrive; never let
+      // that block the camera from being marked on.
+      await Promise.race([
+        video.play().catch(function () { /* stream is live; frames will follow */ }),
+        new Promise(function (resolve) { setTimeout(resolve, 2500); })
+      ]);
+
+      var track = stream.getVideoTracks()[0];
+      var settings = track && track.getSettings ? track.getSettings() : {};
+      track.onended = function () {
+        if (running) {
+          setStatus("Camera stopped. Tap Start Camera to restart it.");
+          stopCamera();
+        }
+      };
+
       placeholder.style.display = "none";
       stopBtn.disabled = false;
-      setStatus("Camera on. Show a gesture and hold it for about 1 second.");
-    }).catch(function (err) {
+      running = true;
+
+      var size = (video.videoWidth || settings.width || "?") + "×" + (video.videoHeight || settings.height || "?");
+      var name = track && track.label ? track.label : "camera";
+      await listCameras(settings.deviceId || "");
+
+      setStatus("Camera on (" + name + ", " + size + "). Loading gesture recognition…");
+      var libsOk = await ensureLibraries();
+      if (!libsOk || !initHands()) {
+        setStatus("Camera on (" + name + ", " + size + "), but the gesture library could not load. Check internet and reload.");
+        return;
+      }
+      setStatus("Camera on (" + name + ", " + size + "). Show a gesture and hold it for about 1 second.");
+      frameLoop();
+    } catch (err) {
       running = false;
       startBtn.disabled = false;
-      setStatus("Camera could not start (" + err.name + "). Allow camera permission and try again.");
-    });
+      stopBtn.disabled = true;
+      placeholder.style.display = "grid";
+      cameraErrorHelp(err);
+    }
   }
 
   function stopCamera() {
     running = false;
-    if (camera) camera.stop();
-    if (video.srcObject) {
-      video.srcObject.getTracks().forEach(function (t) { t.stop(); });
-      video.srcObject = null;
-    }
+    stopStream();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     placeholder.style.display = "grid";
     holdRing.hidden = true;
@@ -223,6 +408,9 @@
 
   startBtn.addEventListener("click", startCamera);
   stopBtn.addEventListener("click", stopCamera);
+  cameraSelect.addEventListener("change", function () {
+    if (running) startCamera();
+  });
   muteBtn.addEventListener("click", function () {
     voiceOn = !voiceOn;
     muteBtn.textContent = voiceOn ? "🔊 Voice On" : "🔇 Voice Off";
@@ -235,4 +423,13 @@
   clearBtn.addEventListener("click", function () {
     historyEl.innerHTML = '<li class="muted">Nothing spoken yet.</li>';
   });
+
+  if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+    listCameras("");
+  }
+
+  // Optional: open with ?autostart=1 to start the camera immediately.
+  if (/[?&]autostart=1/.test(window.location.search)) {
+    startCamera();
+  }
 })();

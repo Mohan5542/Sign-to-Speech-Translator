@@ -43,7 +43,14 @@
       <button id="stopBtn" class="btn" type="button" disabled>■ Stop</button>
       <button id="muteBtn" class="btn" type="button" aria-pressed="false">🔊 Voice On</button>
       <button id="repeatBtn" class="btn" type="button" disabled>↻ Repeat</button>
+      <label class="camera-picker">
+        <span>Camera</span>
+        <select id="cameraSelect" aria-label="Choose camera">
+          <option value="">Default camera</option>
+        </select>
+      </label>
     </div>
+    <div class="camera-help" id="cameraHelp" hidden></div>
 
     <div class="tips">
       <strong>For best results:</strong> good light, plain background, one hand,
@@ -87,9 +94,6 @@
   Sign-to-Speech Translator &middot; Works on phone &amp; laptop camera &middot; Needs HTTPS or localhost for camera access
 </footer>
 
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
 <script src="js/gestures.js"></script>
 <script src="js/app.js"></script>
 </body>
