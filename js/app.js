@@ -21,6 +21,7 @@
   var placeholder = document.getElementById("placeholder");
   var holdRing = document.getElementById("holdRing");
   var holdLabel = document.getElementById("holdLabel");
+  var resultEmoji = document.getElementById("resultEmoji");
   var resultLabel = document.getElementById("resultLabel");
   var resultPhrase = document.getElementById("resultPhrase");
   var statusEl = document.getElementById("status");
@@ -79,7 +80,8 @@
     window.speechSynthesis.speak(utter);
   }
 
-  function showResult(label, phrase) {
+  function showResult(label, phrase, emoji) {
+    if (emoji) resultEmoji.textContent = emoji;
     resultLabel.textContent = label;
     resultPhrase.textContent = phrase;
   }
@@ -104,7 +106,7 @@
   }
 
   function confirmGesture(gesture) {
-    showResult(gesture.label, gesture.phrase);
+    showResult(gesture.label, gesture.phrase, gesture.emoji);
     highlightGuide(gesture.id);
     speak(gesture.phrase);
     addHistory(gesture.phrase);
@@ -164,6 +166,8 @@
       holdLabel.textContent = coolingDown
         ? gesture.label + " — wait…"
         : "Hold: " + gesture.label + "…";
+      showResult(gesture.label, gesture.phrase, gesture.emoji);
+      highlightGuide(gesture.id);
       setStatus("Detected “" + gesture.label + "”. Keep holding to speak.");
     }
   }
@@ -389,22 +393,69 @@
     setStatus("Camera stopped.");
   }
 
-  // Gesture guide + demo mode (tap to hear, no camera needed)
+  // Gesture guide + demo mode (tap to hear, no camera needed).
+  // Each card shows the hand emoji AND a finger diagram:
+  // green tall bar = finger UP, grey short bar = finger folded.
+  // Order: T=Thumb, I=Index, M=Middle, R=Ring, P=Pinky.
+  var BASE_PATTERNS = { hello: "11111", help: "00000", yes: "10000", peace: "01100", wait: "01111" };
+  function fingerDiagram(pattern) {
+    var wrap = document.createElement("span");
+    wrap.className = "fingers";
+    var letters = ["T", "I", "M", "R", "P"];
+    pattern.split("").forEach(function (ch, i) {
+      var f = document.createElement("span");
+      f.className = "finger " + (ch === "1" ? "up" : ch === "t" ? "touch" : "down");
+      var bar = document.createElement("span");
+      bar.className = "bar";
+      var fl = document.createElement("span");
+      fl.className = "fl";
+      fl.textContent = letters[i];
+      f.appendChild(bar);
+      f.appendChild(fl);
+      wrap.appendChild(f);
+    });
+    return wrap;
+  }
+  function guideDiagram(g) {
+    if (g.both && BASE_PATTERNS[g.both]) {
+      var wrap = document.createElement("span");
+      wrap.className = "fingers";
+      wrap.appendChild(fingerDiagram(BASE_PATTERNS[g.both]));
+      var plus = document.createElement("span");
+      plus.className = "plus";
+      plus.textContent = "+";
+      wrap.appendChild(plus);
+      wrap.appendChild(fingerDiagram(BASE_PATTERNS[g.both]));
+      return wrap;
+    }
+    if (g.pattern === "pinch") return fingerDiagram("tt111");
+    return fingerDiagram(g.pattern || "00000");
+  }
+
   window.SignGestures.GESTURES.forEach(function (g) {
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "guide-item";
     btn.dataset.id = g.id;
+    var emoji = document.createElement("span");
+    emoji.className = "g-emoji";
+    emoji.textContent = g.emoji || "🖐️";
     var label = document.createElement("span");
     label.className = "g-label";
     label.textContent = g.label;
+    var phrase = document.createElement("span");
+    phrase.className = "g-phrase";
+    phrase.textContent = "🔊 “" + g.phrase + "”";
     var hint = document.createElement("span");
     hint.className = "g-hint";
-    hint.textContent = g.hint;
+    hint.textContent = g.hint + "  (green = finger up, grey = folded)";
+    btn.appendChild(emoji);
     btn.appendChild(label);
+    btn.appendChild(phrase);
+    btn.appendChild(guideDiagram(g));
     btn.appendChild(hint);
     btn.addEventListener("click", function () {
-      showResult(g.label, g.phrase);
+      showResult(g.label, g.phrase, g.emoji);
       highlightGuide(g.id);
       speak(g.phrase);
       addHistory(g.phrase);

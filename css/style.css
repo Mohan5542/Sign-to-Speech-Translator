@@ -226,9 +226,25 @@ body {
   cursor: pointer;
 }
 .guide-item:hover { border-color: var(--blue); }
-.guide-item .g-label { font-weight: 800; color: var(--navy); font-size: 14.5px; display: block; }
-.guide-item .g-hint { color: var(--muted); font-size: 12.5px; display: block; margin-top: 2px; line-height: 1.35; }
+.guide-item .g-emoji { font-size: 40px; line-height: 1.15; display: block; }
+.guide-item .g-label { font-weight: 800; color: var(--navy); font-size: 15px; display: block; margin-top: 2px; }
+.guide-item .g-phrase { color: var(--blue); font-weight: 700; font-size: 12.5px; display: block; margin-top: 1px; }
+.guide-item .g-hint { color: var(--muted); font-size: 12.5px; display: block; margin-top: 4px; line-height: 1.35; }
 .guide-item.active { outline: 2.5px solid var(--green); background: #ecfdf3; }
+
+.result-emoji { font-size: 54px; line-height: 1.15; min-height: 62px; }
+
+/* Finger diagram: which fingers stay UP (green, tall) and which fold (grey, short).
+   Order left to right: Thumb, Index, Middle, Ring, Pinky. */
+.fingers { display: flex; align-items: flex-end; gap: 4px; margin-top: 7px; }
+.fingers .plus { align-self: center; font-weight: 800; color: var(--muted); margin: 0 2px; }
+.finger { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.finger .bar { width: 13px; border-radius: 7px 7px 3px 3px; }
+.finger.up .bar { height: 34px; background: var(--green); }
+.finger.down .bar { height: 13px; background: #c3cbdd; }
+.finger.touch .bar { height: 20px; background: #f59e0b; }
+.finger .fl { font-size: 10px; font-weight: 800; color: var(--muted); }
+.finger.up .fl { color: var(--green); }
 
 .history {
   list-style: none;

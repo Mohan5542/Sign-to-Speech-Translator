@@ -63,16 +63,16 @@
   }
 
   var GESTURES = [
-    { id: "hello",     label: "Hello",        phrase: "Hello",            pattern: "11111", hint: "Open palm, all fingers up" },
-    { id: "help",      label: "Help Me",      phrase: "Help me, please",  pattern: "00000", hint: "Closed fist" },
-    { id: "one",       label: "One",          phrase: "One",              pattern: "01000", hint: "Index finger up" },
-    { id: "peace",     label: "Peace / Two",  phrase: "Peace",            pattern: "01100", hint: "Index + middle up (V sign)" },
-    { id: "water",     label: "Water",        phrase: "I need water",     pattern: "01110", hint: "Index + middle + ring up" },
-    { id: "wait",      label: "Wait Please",  phrase: "Wait, please",     pattern: "01111", hint: "Four fingers up, thumb folded" },
-    { id: "love",      label: "I Love You",   phrase: "I love you",       pattern: "11001", hint: "Thumb + index + pinky up" },
-    { id: "call",      label: "Call My Family", phrase: "Please call my family", pattern: "10001", hint: "Thumb + pinky out (call sign)" },
-    { id: "food",      label: "Food",         phrase: "I need food",      pattern: "11000", hint: "Thumb + index out (L shape)" },
-    { id: "great",     label: "Great",        phrase: "Great",            pattern: "01001", hint: "Index + pinky up" }
+    { id: "hello", emoji: "🖐️",     label: "Hello",        phrase: "Hello",            pattern: "11111", hint: "Open palm, all fingers up" },
+    { id: "help", emoji: "✊",      label: "Help Me",      phrase: "Help me, please",  pattern: "00000", hint: "Closed fist" },
+    { id: "one", emoji: "☝️",       label: "One",          phrase: "One",              pattern: "01000", hint: "Index finger up" },
+    { id: "peace", emoji: "✌️",     label: "Peace / Two",  phrase: "Peace",            pattern: "01100", hint: "Index + middle up (V sign)" },
+    { id: "water", emoji: "🖖",     label: "Water",        phrase: "I need water",     pattern: "01110", hint: "Index + middle + ring up" },
+    { id: "wait", emoji: "✋",      label: "Wait Please",  phrase: "Wait, please",     pattern: "01111", hint: "Four fingers up, thumb folded" },
+    { id: "love", emoji: "🤟",      label: "I Love You",   phrase: "I love you",       pattern: "11001", hint: "Thumb + index + pinky up" },
+    { id: "call", emoji: "🤙",      label: "Call My Family", phrase: "Please call my family", pattern: "10001", hint: "Thumb + pinky out (call sign)" },
+    { id: "food", emoji: "👉",      label: "Food",         phrase: "I need food",      pattern: "11000", hint: "Thumb + index out (L shape)" },
+    { id: "great", emoji: "🤘",     label: "Great",        phrase: "Great",            pattern: "01001", hint: "Index + pinky up" }
   ];
 
   var BY_PATTERN = {};
@@ -91,23 +91,23 @@
     var pinch = dist(lm[THUMB_TIP], lm[FINGERS[0].tip]);
     var palmSize = dist(lm[WRIST], lm[FINGERS[1].mcp]) || 1;
     if (states[2] && states[3] && states[4] && pinch < palmSize * 0.45) {
-      return { id: "ok", label: "OK / Good", phrase: "OK, good", pattern: pattern };
+      return { id: "ok", emoji: "👌", label: "OK / Good", phrase: "OK, good", pattern: pattern };
     }
 
     if (pattern === "10000") {
       // y grows downward: thumb tip above the wrist means thumbs up.
       if (lm[THUMB_TIP].y < lm[WRIST].y - palmSize * 0.25) {
-        return { id: "yes", label: "Yes", phrase: "Yes, please", pattern: pattern };
+        return { id: "yes", emoji: "👍", label: "Yes", phrase: "Yes, please", pattern: pattern };
       }
       if (lm[THUMB_TIP].y > lm[WRIST].y + palmSize * 0.1) {
-        return { id: "no", label: "No", phrase: "No, thank you", pattern: pattern };
+        return { id: "no", emoji: "👎", label: "No", phrase: "No, thank you", pattern: pattern };
       }
       return null;
     }
 
     var g = BY_PATTERN[pattern];
     if (!g) return null;
-    return { id: g.id, label: g.label, phrase: g.phrase, pattern: pattern };
+    return { id: g.id, emoji: g.emoji, label: g.label, phrase: g.phrase, pattern: pattern };
   }
 
   /**
@@ -115,11 +115,11 @@
    * something stronger / different from one hand alone.
    */
   var TWO_HAND_GESTURES = [
-    { id: "thankyou", label: "Thank You", phrase: "Thank you so much", both: "hello", hint: "TWO hands: both open palms" },
-    { id: "emergency", label: "Emergency", phrase: "Emergency, help me now", both: "help", hint: "TWO hands: both closed fists" },
-    { id: "excellent", label: "Excellent", phrase: "Excellent", both: "yes", hint: "TWO hands: both thumbs up" },
-    { id: "happy", label: "Very Happy", phrase: "I am very happy", both: "peace", hint: "TWO hands: both V signs" },
-    { id: "stop", label: "Stop", phrase: "Stop, please", both: "wait", hint: "TWO hands: both four fingers up" }
+    { id: "thankyou", emoji: "🙌", label: "Thank You", phrase: "Thank you so much", both: "hello", hint: "TWO hands: both open palms" },
+    { id: "emergency", emoji: "✊✊", label: "Emergency", phrase: "Emergency, help me now", both: "help", hint: "TWO hands: both closed fists" },
+    { id: "excellent", emoji: "👍👍", label: "Excellent", phrase: "Excellent", both: "yes", hint: "TWO hands: both thumbs up" },
+    { id: "happy", emoji: "✌️✌️", label: "Very Happy", phrase: "I am very happy", both: "peace", hint: "TWO hands: both V signs" },
+    { id: "stop", emoji: "✋✋", label: "Stop", phrase: "Stop, please", both: "wait", hint: "TWO hands: both four fingers up" }
   ];
 
   /**
@@ -147,14 +147,15 @@
       for (var j = 0; j < TWO_HAND_GESTURES.length; j++) {
         if (TWO_HAND_GESTURES[j].both === a.id) {
           var t = TWO_HAND_GESTURES[j];
-          return { id: t.id, label: t.label, phrase: t.phrase, pattern: a.pattern + "+" + b.pattern, hands: 2 };
+          return { id: t.id, emoji: t.emoji, label: t.label, phrase: t.phrase, pattern: a.pattern + "+" + b.pattern, hands: 2 };
         }
       }
-      return { id: a.id, label: a.label, phrase: a.phrase, pattern: a.pattern + "+" + b.pattern, hands: 2 };
+      return { id: a.id, emoji: a.emoji, label: a.label, phrase: a.phrase, pattern: a.pattern + "+" + b.pattern, hands: 2 };
     }
 
     return {
       id: a.id + "+" + b.id,
+      emoji: (a.emoji || "") + (b.emoji || ""),
       label: a.label + " + " + b.label,
       phrase: a.phrase + ". " + b.phrase,
       pattern: a.pattern + "+" + b.pattern,
@@ -163,9 +164,9 @@
   }
 
   var ALL_GESTURES = GESTURES.concat([
-    { id: "ok", label: "OK / Good", phrase: "OK, good", pattern: "pinch", hint: "Thumb + index touch, three fingers up" },
-    { id: "yes", label: "Yes", phrase: "Yes, please", pattern: "10000", hint: "Thumbs up" },
-    { id: "no", label: "No", phrase: "No, thank you", pattern: "10000", hint: "Thumbs down" }
+    { id: "ok", emoji: "👌", label: "OK / Good", phrase: "OK, good", pattern: "pinch", hint: "Thumb + index touch, three fingers up" },
+    { id: "yes", emoji: "👍", label: "Yes", phrase: "Yes, please", pattern: "10000", hint: "Thumbs up" },
+    { id: "no", emoji: "👎", label: "No", phrase: "No, thank you", pattern: "10000", hint: "Thumbs down" }
   ]).concat(TWO_HAND_GESTURES);
 
   var api = {

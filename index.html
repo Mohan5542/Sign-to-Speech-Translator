@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sign-to-Speech Translator</title>
 <meta name="description" content="Real-time hand gesture recognition that speaks selected signs aloud. Runs fully in the browser with your phone or laptop camera. No hardware, no cost.">
-<link rel="stylesheet" href="css/style.css?v=4">
+<link rel="stylesheet" href="css/style.css?v=5">
 </head>
 <body>
 <header class="topbar">
@@ -33,6 +33,7 @@
     </div>
 
     <div class="result" aria-live="polite">
+      <div class="result-emoji" id="resultEmoji" aria-hidden="true">🖐️</div>
       <div class="result-label" id="resultLabel">Ready</div>
       <div class="result-phrase" id="resultPhrase">Show a gesture to speak</div>
       <div class="result-status muted" id="status">Camera not started yet.</div>
@@ -61,7 +62,7 @@
   <aside class="side">
     <section class="card">
       <h2>Gesture Guide</h2>
-      <p class="muted small">Tap any gesture to hear it without the camera (demo mode).</p>
+      <p class="muted small">Emoji chusi alage cheyyi pettu. Finger diagram: <strong>green tall = finger UP</strong>, grey short = finger folded. Order: T=Thumb, I=Index, M=Middle, R=Ring, P=Pinky. Tap any gesture to hear it without the camera (demo mode).</p>
       <div class="guide" id="guide"></div>
     </section>
 
@@ -91,10 +92,10 @@
 </main>
 
 <footer class="footer">
-  Sign-to-Speech Translator v4 &middot; Works on phone &amp; laptop camera &middot; Needs HTTPS or localhost for camera access
+  Sign-to-Speech Translator v5 &middot; Works on phone &amp; laptop camera &middot; Needs HTTPS or localhost for camera access
 </footer>
 
-<script src="js/gestures.js?v=4"></script>
-<script src="js/app.js?v=4"></script>
+<script src="js/gestures.js?v=5"></script>
+<script src="js/app.js?v=5"></script>
 </body>
 </html>
