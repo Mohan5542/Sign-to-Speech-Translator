@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign-to-Speech Translator</title>
+<meta name="description" content="Real-time hand gesture recognition that speaks selected signs aloud. Runs fully in the browser with your phone or laptop camera. No hardware, no cost.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">✋</div>
+    <div>
+      <h1>Sign-to-Speech Translator</h1>
+      <p>Hand gesture recognition for real-time speech assistance</p>
+    </div>
+  </div>
+  <span class="badge">₹0 &middot; Camera only &middot; No hardware</span>
+</header>
+
+<main class="layout">
+  <section class="stage card">
+    <div class="video-wrap" id="videoWrap">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay"></canvas>
+      <div class="video-placeholder" id="placeholder">
+        <div class="placeholder-icon" aria-hidden="true">📷</div>
+        <p><strong>Camera is off</strong></p>
+        <p class="muted">Start the camera, show one hand gesture,<br>and hold it for about 1 second.</p>
+      </div>
+      <div class="hold-ring" id="holdRing" hidden><span id="holdLabel">Hold…</span></div>
+    </div>
+
+    <div class="result" aria-live="polite">
+      <div class="result-label" id="resultLabel">Ready</div>
+      <div class="result-phrase" id="resultPhrase">Show a gesture to speak</div>
+      <div class="result-status muted" id="status">Camera not started yet.</div>
+    </div>
+
+    <div class="controls">
+      <button id="startBtn" class="btn primary" type="button">▶ Start Camera</button>
+      <button id="stopBtn" class="btn" type="button" disabled>■ Stop</button>
+      <button id="muteBtn" class="btn" type="button" aria-pressed="false">🔊 Voice On</button>
+      <button id="repeatBtn" class="btn" type="button" disabled>↻ Repeat</button>
+    </div>
+
+    <div class="tips">
+      <strong>For best results:</strong> good light, plain background, one hand,
+      palm facing the camera, hold each gesture steady for ~1 second.
+    </div>
+  </section>
+
+  <aside class="side">
+    <section class="card">
+      <h2>Gesture Guide</h2>
+      <p class="muted small">Tap any gesture to hear it without the camera (demo mode).</p>
+      <div class="guide" id="guide"></div>
+    </section>
+
+    <section class="card">
+      <h2>Spoken History</h2>
+      <ul class="history" id="history">
+        <li class="muted">Nothing spoken yet.</li>
+      </ul>
+      <button id="clearBtn" class="btn small-btn" type="button">Clear history</button>
+    </section>
+
+    <section class="card about">
+      <h2>How it works</h2>
+      <ol>
+        <li>Your camera sees your hand.</li>
+        <li>MediaPipe Hands tracks 21 hand landmarks in the browser.</li>
+        <li>Finger positions are matched to a known gesture.</li>
+        <li>The phrase is shown on screen and spoken aloud.</li>
+      </ol>
+      <p class="muted small">
+        Everything runs on your device. No video is uploaded anywhere.
+        This recognises a fixed set of selected gestures — it is not a
+        full sign-language translator.
+      </p>
+    </section>
+  </aside>
+</main>
+
+<footer class="footer">
+  Sign-to-Speech Translator &middot; Works on phone &amp; laptop camera &middot; Needs HTTPS or localhost for camera access
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="js/gestures.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
