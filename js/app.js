@@ -64,6 +64,10 @@
   var lastDrawPoint = null;
   var smoothPoint = null;
   var penMissFrames = 0;
+  var targetPoint = null;   // latest fingertip position from inference
+  var renderPoint = null;   // smoothed pen position, updated at 60fps
+  var penActive = false;    // finger says "draw"
+  var strokeLive = false;   // a stroke is being rendered (incl. catch-up)
   var undoStack = [];
 
   var lastStatusText = "";
@@ -104,7 +108,11 @@
     window.speechSynthesis.speak(utter);
   }
 
+  var lastResultKey = "";
   function showResult(label, phrase, emoji) {
+    var key = label + "|" + phrase + "|" + (emoji || "");
+    if (key === lastResultKey) return;
+    lastResultKey = key;
     if (emoji) resultEmoji.textContent = emoji;
     resultLabel.textContent = label;
     resultPhrase.textContent = phrase;
@@ -123,7 +131,10 @@
     historyEl.prepend(li);
   }
 
+  var lastHighlightId = null;
   function highlightGuide(id) {
+    if (id === lastHighlightId) return;
+    lastHighlightId = id;
     guideEl.querySelectorAll(".guide-item").forEach(function (el) {
       el.classList.toggle("active", el.dataset.id === id);
     });
@@ -150,7 +161,7 @@
     } catch (e) { /* canvas not ready */ }
   }
   function drawLineTo(point) {
-    var width = Number(brushSizeEl.value || 8) * 1.7;
+    var width = Number(brushSizeEl.value || 8) * 1.3;
     drawCtx.strokeStyle = drawColor;
     drawCtx.fillStyle = drawColor;
     drawCtx.lineWidth = width;
@@ -176,57 +187,84 @@
     holdRing.hidden = true;
     candidateId = null;
     if (!handsList.length) {
-      penUp();
+      penActive = false;
+      targetPoint = null;
       setStatus("✍️ Air Writing: cheyyi camera mundu pettu, index finger up chesi rayi.");
       return;
     }
     var lm = handsList[0];
     var states = window.SignGestures.fingerStates(lm);
     var tip = lm[8]; // index fingertip
-    // Cursor dot on the skeleton overlay (raw coords; CSS mirrors it).
+
+    // Active zone: map the middle 84% of the camera to the full canvas
+    // so corners are reachable without leaving the frame.
+    var mx = Math.min(1, Math.max(0, (tip.x - 0.08) / 0.84));
+    var my = Math.min(1, Math.max(0, (tip.y - 0.08) / 0.84));
+    targetPoint = { x: mx * drawCanvas.width, y: my * drawCanvas.height };
+    if (!renderPoint) renderPoint = { x: targetPoint.x, y: targetPoint.y };
+
+    // Relaxed pen rule: index up + middle folded is enough (ring/pinky
+    // ignored), so natural pointing does not break the stroke.
+    // Inference only sets the target + pen state; the 60fps render loop
+    // below draws the actual line, so motion stays perfectly smooth
+    // even when hand tracking itself runs slower.
+    var penDown = states && states[1] && !states[2];
+    if (penDown) {
+      penMissFrames = 0;
+      if (!penActive) {
+        penActive = true;
+        strokeLive = true;
+        renderPoint = { x: targetPoint.x, y: targetPoint.y };
+        lastDrawPoint = null;
+        pushUndo();
+      }
+      setStatus("✍️ Rayistunnav… aapali ante fist / open palm chupinchu.");
+    } else if (penActive && penMissFrames < 5) {
+      // Grace frames: a 1–2 frame detection flicker must not cut the line.
+      penMissFrames++;
+    } else {
+      penMissFrames = 0;
+      penActive = false;
+      setStatus("✍️ Pen up. Rayali ante ☝️ index finger matrame up pettu.");
+    }
+  }
+
+  /* 60fps pen renderer: interpolates toward the latest fingertip target
+     every animation frame and draws small segments, so the line glides
+     smoothly instead of jumping between slower tracking frames. */
+  function penRenderLoop() {
+    requestAnimationFrame(penRenderLoop);
+    if (!drawMode || !targetPoint || !renderPoint) return;
+    var dx = targetPoint.x - renderPoint.x;
+    var dy = targetPoint.y - renderPoint.y;
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    var k = dist > 90 ? 0.65 : dist > 35 ? 0.5 : 0.38;
+    renderPoint = { x: renderPoint.x + dx * k, y: renderPoint.y + dy * k };
+
+    if (strokeLive) {
+      drawLineTo(renderPoint);
+      if (!penActive && dist < 2.5) {
+        strokeLive = false;
+        lastDrawPoint = null;
+      }
+    }
+    // Cursor dot at the pen position (overlay canvas coords).
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.save();
     ctx.beginPath();
-    ctx.arc(tip.x * canvas.width, tip.y * canvas.height, 11, 0, Math.PI * 2);
+    ctx.arc(
+      renderPoint.x * canvas.width / drawCanvas.width,
+      renderPoint.y * canvas.height / drawCanvas.height,
+      penActive ? 10 : 8, 0, Math.PI * 2
+    );
     ctx.fillStyle = drawColor;
     ctx.fill();
     ctx.lineWidth = 3;
     ctx.strokeStyle = "#ffffff";
     ctx.stroke();
     ctx.restore();
-
-    // Relaxed pen rule: index up + middle folded is enough (ring/pinky
-    // ignored), so natural pointing does not break the stroke.
-    var penDown = states && states[1] && !states[2];
-    if (penDown) {
-      penMissFrames = 0;
-      // Active zone: map the middle 84% of the camera to the full canvas
-      // so corners are reachable without leaving the frame.
-      var mx = Math.min(1, Math.max(0, (tip.x - 0.08) / 0.84));
-      var my = Math.min(1, Math.max(0, (tip.y - 0.08) / 0.84));
-      var raw = { x: mx * drawCanvas.width, y: my * drawCanvas.height };
-      if (!smoothPoint) {
-        smoothPoint = raw;
-        pushUndo();
-      } else {
-        // Adaptive smoothing: fast moves follow closely (no lag),
-        // slow moves stay steady (no jitter).
-        var dx = raw.x - smoothPoint.x;
-        var dy = raw.y - smoothPoint.y;
-        var dist = Math.sqrt(dx * dx + dy * dy);
-        var k = dist > 60 ? 0.92 : dist > 25 ? 0.78 : 0.55;
-        smoothPoint = { x: smoothPoint.x + dx * k, y: smoothPoint.y + dy * k };
-      }
-      drawLineTo(smoothPoint);
-      setStatus("✍️ Rayistunnav… aapali ante fist / open palm chupinchu.");
-    } else if (lastDrawPoint && penMissFrames < 5) {
-      // Grace frames: a 1–2 frame detection flicker must not cut the line.
-      penMissFrames++;
-    } else {
-      penMissFrames = 0;
-      penUp();
-      setStatus("✍️ Pen up. Rayali ante ☝️ index finger matrame up pettu.");
-    }
   }
+  requestAnimationFrame(penRenderLoop);
 
   var fpsBadge = document.getElementById("fpsBadge");
   var lastFrameAt = 0;
@@ -359,7 +397,7 @@
       }
     });
     hands.setOptions({
-      maxNumHands: 2,
+      maxNumHands: drawMode ? 1 : 2, // drawing needs one hand: half the work
       modelComplexity: 0, // lite model: much faster, drawing feels instant
       minDetectionConfidence: 0.5,
       minTrackingConfidence: 0.5
@@ -368,11 +406,11 @@
     return true;
   }
 
-  // Send a small 640x360 copy to MediaPipe: landmarks are normalised,
+  // Send a small 512x288 copy to MediaPipe: landmarks are normalised,
   // so accuracy stays while inference runs far faster than full 720p.
   var sendCanvas = document.createElement("canvas");
-  sendCanvas.width = 640;
-  sendCanvas.height = 360;
+  sendCanvas.width = 512;
+  sendCanvas.height = 288;
   var sendCtx = sendCanvas.getContext("2d", { willReadFrequently: true });
 
   function frameLoop() {
@@ -403,9 +441,9 @@
   async function openCamera(deviceId) {
     var attempts = [];
     if (deviceId) {
-      attempts.push({ video: { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      attempts.push({ video: { deviceId: { exact: deviceId }, width: { ideal: 960 }, height: { ideal: 540 } }, audio: false });
     }
-    attempts.push({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: false });
+    attempts.push({ video: { width: { ideal: 960 }, height: { ideal: 540 }, facingMode: "user" }, audio: false });
     attempts.push({ video: { width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
     attempts.push({ video: true, audio: false });
 
@@ -697,7 +735,17 @@
     drawPanel.hidden = !drawMode;
     videoWrap.classList.toggle("drawing", drawMode);
     modeNote.textContent = drawMode ? "✍️ Air Writing mode" : "Gesture mode";
+    if (hands) {
+      hands.setOptions({
+        maxNumHands: drawMode ? 1 : 2,
+        modelComplexity: 0,
+        minDetectionConfidence: 0.5,
+        minTrackingConfidence: 0.5
+      });
+    }
     penUp();
+    penActive = false;
+    targetPoint = null;
     if (drawMode) {
       showResult("Air Writing", "☝️ Index finger tho rayi", "✍️");
       setStatus("✍️ Air Writing ON: index finger up chesi screen meedha rayi. Fist = stop.");

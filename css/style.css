@@ -40,7 +40,6 @@ body {
   flex-wrap: wrap;
   padding: 14px clamp(16px, 4vw, 42px);
   background: rgba(7, 13, 31, 0.82);
-  backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--card-border);
 }
 .brand { display: flex; align-items: center; gap: 14px; }
@@ -100,7 +99,6 @@ img, canvas, video { max-width: 100%; }
   border-radius: var(--radius);
   padding: 18px;
   box-shadow: var(--shadow);
-  backdrop-filter: blur(10px);
 }
 .side { display: grid; gap: 20px; }
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
@@ -156,7 +154,6 @@ img, canvas, video { max-width: 100%; }
   font-size: 12px; font-weight: 800; letter-spacing: 0.05em;
   padding: 6px 11px; border-radius: 999px;
   background: rgba(4, 8, 26, 0.72); color: #fff;
-  border: 1px solid rgba(255,255,255,0.22); backdrop-filter: blur(6px);
 }
 .cam-badge.left { left: 12px; color: #fca5a5; }
 .cam-badge.fps { left: 12px; top: 50px; color: #4ade80; }
@@ -170,7 +167,6 @@ img, canvas, video { max-width: 100%; }
   transform: translateX(-50%);
   display: flex; gap: 9px; flex-wrap: wrap; justify-content: center;
   padding: 10px; border-radius: 16px;
-  background: rgba(4, 8, 26, 0.72); backdrop-filter: blur(10px);
   border: 1px solid rgba(255,255,255,0.22);
 }
 .fs-controls button {
