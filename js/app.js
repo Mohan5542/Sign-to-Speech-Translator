@@ -169,19 +169,22 @@
   function loadScript(src) {
     return new Promise(function (resolve, reject) {
       var s = document.createElement("script");
+      var timer = setTimeout(function () { reject(new Error("timeout: " + src)); }, 10000);
       s.src = src;
-      s.crossOrigin = "anonymous";
-      s.onload = resolve;
-      s.onerror = reject;
+      s.onload = function () { clearTimeout(timer); resolve(); };
+      s.onerror = function () { clearTimeout(timer); reject(new Error("failed: " + src)); };
       document.head.appendChild(s);
     });
   }
 
-  /** Load MediaPipe from jsDelivr, falling back to unpkg if needed. */
+  /** Load MediaPipe from the first CDN mirror that works. */
   async function ensureLibraries() {
     if (window.Hands) return true;
     var bases = [
       "https://cdn.jsdelivr.net/npm/@mediapipe/",
+      "https://fastly.jsdelivr.net/npm/@mediapipe/",
+      "https://gcore.jsdelivr.net/npm/@mediapipe/",
+      "https://testingcf.jsdelivr.net/npm/@mediapipe/",
       "https://unpkg.com/@mediapipe/"
     ];
     for (var i = 0; i < bases.length; i++) {
