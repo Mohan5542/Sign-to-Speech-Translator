@@ -12,6 +12,12 @@ anywhere.
 
 ## Features
 
+- 🎨 Professional dark UI/UX, fully responsive (phone + laptop)
+- 🔍 Camera zoom 1×–3× (slider, +/− buttons, double-click video, Ctrl+scroll)
+- ✍️ **Air Writing**: index finger up = draw on screen, fist/open palm = stop;
+  6 colours, brush size, undo, clear, save drawing as PNG.
+  Mouse/touch drawing also works.
+
 - 📷 Live camera gesture recognition (MediaPipe Hands, 21 landmarks)
 - 🔊 Speaks the phrase aloud (browser speech synthesis) and shows it on screen
 - ✋ 13 one-hand gestures: Hello, Help Me, Yes, No, OK / Good, One, Peace,

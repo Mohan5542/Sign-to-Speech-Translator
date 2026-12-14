@@ -34,6 +34,18 @@
   var historyEl = document.getElementById("history");
   var cameraSelect = document.getElementById("cameraSelect");
   var cameraHelp = document.getElementById("cameraHelp");
+  var videoWrap = document.getElementById("videoWrap");
+  var zoomLayer = document.getElementById("zoomLayer");
+  var zoomRange = document.getElementById("zoomRange");
+  var zoomValue = document.getElementById("zoomValue");
+  var zoomBadge = document.getElementById("zoomBadge");
+  var liveBadge = document.getElementById("liveBadge");
+  var modeNote = document.getElementById("modeNote");
+  var drawToggle = document.getElementById("drawToggle");
+  var drawPanel = document.getElementById("drawPanel");
+  var drawCanvas = document.getElementById("drawCanvas");
+  var drawCtx = drawCanvas.getContext("2d");
+  var brushSizeEl = document.getElementById("brushSize");
 
   var stream = null;
   var hands = null;
@@ -46,6 +58,12 @@
   var candidateSince = 0;
   var lastSpokenId = null;
   var lastSpokenAt = 0;
+  var zoomLevel = 1;
+  var drawMode = false;
+  var drawColor = "#facc15";
+  var lastDrawPoint = null;
+  var smoothPoint = null;
+  var undoStack = [];
 
   function setStatus(text) { statusEl.textContent = text; }
 
@@ -115,6 +133,81 @@
     setStatus("Spoken: “" + gesture.phrase + "”. Show the next gesture.");
   }
 
+  /* ---------- Air writing ----------
+     Index finger up (middle/ring/pinky folded) = pen down.
+     Fist / open palm / no hand = pen up. Drawing stays on its own
+     canvas above the video, so it never disturbs gesture detection. */
+  function pushUndo() {
+    try {
+      undoStack.push(drawCanvas.toDataURL());
+      if (undoStack.length > 20) undoStack.shift();
+    } catch (e) { /* canvas not ready */ }
+  }
+  function drawLineTo(point) {
+    var width = Number(brushSizeEl.value || 8) * 1.7;
+    drawCtx.strokeStyle = drawColor;
+    drawCtx.fillStyle = drawColor;
+    drawCtx.lineWidth = width;
+    drawCtx.lineCap = "round";
+    drawCtx.lineJoin = "round";
+    if (lastDrawPoint) {
+      drawCtx.beginPath();
+      drawCtx.moveTo(lastDrawPoint.x, lastDrawPoint.y);
+      drawCtx.lineTo(point.x, point.y);
+      drawCtx.stroke();
+    } else {
+      drawCtx.beginPath();
+      drawCtx.arc(point.x, point.y, width / 2, 0, Math.PI * 2);
+      drawCtx.fill();
+    }
+    lastDrawPoint = point;
+  }
+  function penUp() {
+    lastDrawPoint = null;
+    smoothPoint = null;
+  }
+  function handleAirWriting(handsList) {
+    holdRing.hidden = true;
+    candidateId = null;
+    if (!handsList.length) {
+      penUp();
+      setStatus("✍️ Air Writing: cheyyi camera mundu pettu, index finger up chesi rayi.");
+      return;
+    }
+    var lm = handsList[0];
+    var states = window.SignGestures.fingerStates(lm);
+    var tip = lm[8]; // index fingertip
+    // Cursor dot on the skeleton overlay (raw coords; CSS mirrors it).
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(tip.x * canvas.width, tip.y * canvas.height, 11, 0, Math.PI * 2);
+    ctx.fillStyle = drawColor;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#ffffff";
+    ctx.stroke();
+    ctx.restore();
+
+    var penDown = states && states[1] && !states[2] && !states[3] && !states[4];
+    if (penDown) {
+      var raw = { x: tip.x * drawCanvas.width, y: tip.y * drawCanvas.height };
+      if (!smoothPoint) {
+        smoothPoint = raw;
+        pushUndo();
+      } else {
+        smoothPoint = {
+          x: smoothPoint.x + (raw.x - smoothPoint.x) * 0.55,
+          y: smoothPoint.y + (raw.y - smoothPoint.y) * 0.55
+        };
+      }
+      drawLineTo(smoothPoint);
+      setStatus("✍️ Rayistunnav… aapali ante fist / open palm chupinchu.");
+    } else {
+      penUp();
+      setStatus("✍️ Pen up. Rayali ante ☝️ index finger matrame up pettu.");
+    }
+  }
+
   function onResults(results) {
     if (!running) return;
     canvas.width = video.videoWidth || 640;
@@ -131,6 +224,11 @@
       });
     }
     ctx.restore();
+
+    if (drawMode) {
+      handleAirWriting(handsList);
+      return;
+    }
 
     if (!handsList.length) {
       candidateId = null;
@@ -357,6 +455,7 @@
       };
 
       placeholder.style.display = "none";
+      liveBadge.hidden = false;
       stopBtn.disabled = false;
       running = true;
 
@@ -386,6 +485,8 @@
     stopStream();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     placeholder.style.display = "grid";
+    liveBadge.hidden = true;
+    penUp();
     holdRing.hidden = true;
     candidateId = null;
     startBtn.disabled = false;
@@ -480,6 +581,115 @@
   });
   clearBtn.addEventListener("click", function () {
     historyEl.innerHTML = '<li class="muted">Nothing spoken yet.</li>';
+  });
+
+  /* ---------- Camera zoom (digital, 1x–3x) ---------- */
+  function setZoom(value) {
+    zoomLevel = Math.min(3, Math.max(1, Number(value) || 1));
+    zoomLayer.style.transform = "scale(" + zoomLevel + ")";
+    zoomRange.value = String(zoomLevel);
+    var label = zoomLevel.toFixed(1) + "×";
+    zoomValue.textContent = label;
+    zoomBadge.textContent = label;
+  }
+  zoomRange.addEventListener("input", function () { setZoom(zoomRange.value); });
+  document.getElementById("zoomIn").addEventListener("click", function () { setZoom(zoomLevel + 0.25); });
+  document.getElementById("zoomOut").addEventListener("click", function () { setZoom(zoomLevel - 0.25); });
+  document.getElementById("zoomReset").addEventListener("click", function () { setZoom(1); });
+  videoWrap.addEventListener("dblclick", function () { setZoom(zoomLevel > 1.05 ? 1 : 2); });
+  videoWrap.addEventListener("wheel", function (e) {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    setZoom(zoomLevel + (e.deltaY < 0 ? 0.15 : -0.15));
+  }, { passive: false });
+  setZoom(1);
+
+  /* ---------- Air writing controls ---------- */
+  drawToggle.addEventListener("click", function () {
+    drawMode = !drawMode;
+    drawToggle.setAttribute("aria-pressed", String(drawMode));
+    drawToggle.textContent = drawMode ? "✍️ Air Writing: ON" : "✍️ Air Writing: OFF";
+    drawPanel.hidden = !drawMode;
+    videoWrap.classList.toggle("drawing", drawMode);
+    modeNote.textContent = drawMode ? "✍️ Air Writing mode" : "Gesture mode";
+    penUp();
+    if (drawMode) {
+      showResult("Air Writing", "☝️ Index finger tho rayi", "✍️");
+      setStatus("✍️ Air Writing ON: index finger up chesi screen meedha rayi. Fist = stop.");
+      if (!running) setStatus("✍️ Air Writing ON: camera start cheyyi, leda mouse / touch tho rayi.");
+    } else {
+      showResult("Ready", "Show a gesture to speak", "🖐️");
+      setStatus(running ? "Gesture mode: show a gesture and hold it for about 1 second." : "Camera not started yet.");
+    }
+  });
+  document.getElementById("swatches").addEventListener("click", function (e) {
+    var btn = e.target.closest(".swatch");
+    if (!btn) return;
+    drawColor = btn.dataset.color;
+    this.querySelectorAll(".swatch").forEach(function (s) { s.classList.toggle("active", s === btn); });
+  });
+  document.getElementById("clearDraw").addEventListener("click", function () {
+    pushUndo();
+    drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+    penUp();
+    setStatus("🧹 Drawing clear ayyindi.");
+  });
+  document.getElementById("undoDraw").addEventListener("click", function () {
+    var prev = undoStack.pop();
+    if (!prev) { setStatus("Undo cheyyadaniki em ledu."); return; }
+    var img = new Image();
+    img.onload = function () {
+      drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+      drawCtx.drawImage(img, 0, 0);
+    };
+    img.src = prev;
+    penUp();
+  });
+  document.getElementById("downloadDraw").addEventListener("click", function () {
+    // Export exactly as seen on screen (mirror-flipped back, dark background).
+    var out = document.createElement("canvas");
+    out.width = drawCanvas.width;
+    out.height = drawCanvas.height;
+    var octx = out.getContext("2d");
+    octx.fillStyle = "#0b1430";
+    octx.fillRect(0, 0, out.width, out.height);
+    octx.translate(out.width, 0);
+    octx.scale(-1, 1);
+    octx.drawImage(drawCanvas, 0, 0);
+    var a = document.createElement("a");
+    a.download = "air-writing.png";
+    a.href = out.toDataURL("image/png");
+    a.click();
+    setStatus("⬇ Drawing PNG save ayyindi.");
+  });
+
+  // Mouse / touch drawing on the same canvas (works without camera too).
+  var pointerDrawing = false;
+  function pointerPoint(e) {
+    var rect = drawCanvas.getBoundingClientRect();
+    return {
+      // Canvas is CSS-mirrored, so flip X back into canvas coordinates.
+      x: (1 - (e.clientX - rect.left) / rect.width) * drawCanvas.width,
+      y: ((e.clientY - rect.top) / rect.height) * drawCanvas.height
+    };
+  }
+  drawCanvas.addEventListener("pointerdown", function (e) {
+    if (!drawMode) return;
+    pointerDrawing = true;
+    pushUndo();
+    penUp();
+    drawLineTo(pointerPoint(e));
+    drawCanvas.setPointerCapture(e.pointerId);
+  });
+  drawCanvas.addEventListener("pointermove", function (e) {
+    if (!drawMode || !pointerDrawing) return;
+    drawLineTo(pointerPoint(e));
+  });
+  ["pointerup", "pointercancel"].forEach(function (type) {
+    drawCanvas.addEventListener(type, function () {
+      pointerDrawing = false;
+      penUp();
+    });
   });
 
   if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {

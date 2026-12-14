@@ -3,11 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Sign-to-Speech Translator</title>
-<meta name="description" content="Real-time hand gesture recognition that speaks selected signs aloud. Runs fully in the browser with your phone or laptop camera. No hardware, no cost.">
-<link rel="stylesheet" href="css/style.css?v=5">
+<title>Sign-to-Speech Translator — Hand Gestures, Air Writing &amp; Voice</title>
+<meta name="description" content="Real-time hand gesture recognition that speaks selected signs aloud, with two-hand gestures, camera zoom and air writing. Runs fully in the browser with your phone or laptop camera. No hardware, no cost.">
+<link rel="stylesheet" href="css/style.css?v=6">
 </head>
 <body>
+
 <header class="topbar">
   <div class="brand">
     <div class="brand-mark" aria-hidden="true">✋</div>
@@ -16,27 +17,92 @@
       <p>Hand gesture recognition for real-time speech assistance</p>
     </div>
   </div>
-  <span class="badge">₹0 &middot; Camera only &middot; No hardware</span>
+  <div class="top-badges">
+    <span class="badge live"><span class="dot"></span> AI Live</span>
+    <span class="badge gold">₹0 · Camera only · No hardware</span>
+  </div>
 </header>
+
+<section class="hero">
+  <h2>Cheyyi chupinchu. <span class="grad">Voice matladuthundi.</span></h2>
+  <p>Show a hand gesture — the app speaks it aloud. Two hands, camera zoom, and air writing kuda undi.</p>
+  <div class="hero-chips">
+    <span>🖐️ 18 gestures</span>
+    <span>🙌 Two-hand support</span>
+    <span>🔍 Zoom up to 3×</span>
+    <span>✍️ Air writing</span>
+    <span>🔒 100% on-device</span>
+  </div>
+</section>
 
 <main class="layout">
   <section class="stage card">
+    <div class="card-head">
+      <h2>📹 Live Camera</h2>
+      <span class="head-note" id="modeNote">Gesture mode</span>
+    </div>
+
     <div class="video-wrap" id="videoWrap">
-      <video id="video" playsinline muted></video>
-      <canvas id="overlay"></canvas>
+      <div class="zoom-layer" id="zoomLayer">
+        <video id="video" playsinline muted></video>
+        <canvas id="drawCanvas" width="1280" height="720"></canvas>
+        <canvas id="overlay"></canvas>
+      </div>
       <div class="video-placeholder" id="placeholder">
         <div class="placeholder-icon" aria-hidden="true">📷</div>
         <p><strong>Camera is off</strong></p>
         <p class="muted">Start the camera, show one or two hand gestures,<br>and hold it for about 1 second.</p>
       </div>
+      <span class="cam-badge left" id="liveBadge" hidden>● LIVE</span>
+      <span class="cam-badge right" id="zoomBadge">1.0×</span>
       <div class="hold-ring" id="holdRing" hidden><span id="holdLabel">Hold…</span></div>
+    </div>
+
+    <div class="toolbar" aria-label="Camera tools">
+      <div class="tool-group" aria-label="Camera zoom">
+        <span class="tool-label">🔍 Zoom</span>
+        <button id="zoomOut" class="tool-btn" type="button" aria-label="Zoom out">−</button>
+        <input id="zoomRange" type="range" min="1" max="3" step="0.05" value="1" aria-label="Camera zoom level">
+        <button id="zoomIn" class="tool-btn" type="button" aria-label="Zoom in">+</button>
+        <span class="zoom-value" id="zoomValue">1.0×</span>
+        <button id="zoomReset" class="tool-btn wide" type="button">Reset</button>
+      </div>
+      <button id="drawToggle" class="tool-btn draw-toggle" type="button" aria-pressed="false">✍️ Air Writing: OFF</button>
+    </div>
+
+    <div class="draw-panel" id="drawPanel" hidden>
+      <div class="draw-row">
+        <span class="tool-label">Colour</span>
+        <div class="swatches" id="swatches">
+          <button type="button" class="swatch active" data-color="#facc15" style="--c:#facc15" aria-label="Gold"></button>
+          <button type="button" class="swatch" data-color="#4ade80" style="--c:#4ade80" aria-label="Green"></button>
+          <button type="button" class="swatch" data-color="#60a5fa" style="--c:#60a5fa" aria-label="Blue"></button>
+          <button type="button" class="swatch" data-color="#f472b6" style="--c:#f472b6" aria-label="Pink"></button>
+          <button type="button" class="swatch" data-color="#ffffff" style="--c:#ffffff" aria-label="White"></button>
+          <button type="button" class="swatch" data-color="#f87171" style="--c:#f87171" aria-label="Red"></button>
+        </div>
+        <span class="tool-label">Brush</span>
+        <input id="brushSize" type="range" min="3" max="24" step="1" value="8" aria-label="Brush size">
+      </div>
+      <div class="draw-row">
+        <button id="undoDraw" class="tool-btn wide" type="button">↩ Undo</button>
+        <button id="clearDraw" class="tool-btn wide" type="button">🧹 Clear</button>
+        <button id="downloadDraw" class="tool-btn wide" type="button">⬇ Save PNG</button>
+      </div>
+      <p class="draw-help">
+        ☝️ <strong>Index finger up</strong> = rayi (draw) &nbsp;·&nbsp;
+        ✊ <strong>Fist / open palm</strong> = aapu (stop) &nbsp;·&nbsp;
+        Mouse / touch tho kuda rayochu.
+      </p>
     </div>
 
     <div class="result" aria-live="polite">
       <div class="result-emoji" id="resultEmoji" aria-hidden="true">🖐️</div>
-      <div class="result-label" id="resultLabel">Ready</div>
-      <div class="result-phrase" id="resultPhrase">Show a gesture to speak</div>
-      <div class="result-status muted" id="status">Camera not started yet.</div>
+      <div class="result-text">
+        <div class="result-label" id="resultLabel">Ready</div>
+        <div class="result-phrase" id="resultPhrase">Show a gesture to speak</div>
+        <div class="result-status muted" id="status">Camera not started yet.</div>
+      </div>
     </div>
 
     <div class="controls">
@@ -56,18 +122,24 @@
     <div class="tips">
       <strong>For best results:</strong> good light, plain background, one or two hands,
       palm facing the camera, hold each gesture steady for ~1 second.
+      Zoom: slider / + − buttons / double-click video.
     </div>
   </section>
 
   <aside class="side">
     <section class="card">
-      <h2>Gesture Guide</h2>
+      <div class="card-head">
+        <h2>🖐️ Gesture Guide</h2>
+        <span class="head-note">18 gestures</span>
+      </div>
       <p class="muted small">Emoji chusi alage cheyyi pettu. Finger diagram: <strong>green tall = finger UP</strong>, grey short = finger folded. Order: T=Thumb, I=Index, M=Middle, R=Ring, P=Pinky. Tap any gesture to hear it without the camera (demo mode).</p>
       <div class="guide" id="guide"></div>
     </section>
 
     <section class="card">
-      <h2>Spoken History</h2>
+      <div class="card-head">
+        <h2>🗣️ Spoken History</h2>
+      </div>
       <ul class="history" id="history">
         <li class="muted">Nothing spoken yet.</li>
       </ul>
@@ -75,12 +147,15 @@
     </section>
 
     <section class="card about">
-      <h2>How it works</h2>
-      <ol>
-        <li>Your camera sees your hand.</li>
-        <li>MediaPipe Hands tracks 21 hand landmarks in the browser.</li>
-        <li>Finger positions are matched to a known gesture.</li>
-        <li>The phrase is shown on screen and spoken aloud.</li>
+      <div class="card-head">
+        <h2>⚙️ How it works</h2>
+      </div>
+      <ol class="steps">
+        <li><strong>Camera</strong> sees your hand in real time.</li>
+        <li><strong>MediaPipe Hands</strong> tracks 21 landmarks per hand, up to two hands.</li>
+        <li><strong>Finger positions</strong> are matched to a known gesture.</li>
+        <li><strong>Voice</strong> speaks the phrase and shows it on screen.</li>
+        <li><strong>Air Writing</strong> mode lo index finger tho screen meedha rayochu.</li>
       </ol>
       <p class="muted small">
         Everything runs on your device. No video is uploaded anywhere.
@@ -91,11 +166,18 @@
   </aside>
 </main>
 
+<section class="features">
+  <div class="feature card"><span>🙌</span><strong>Two Hands</strong><p>Rendu chethulu kalipi kotha words — Thank You, Emergency, Excellent.</p></div>
+  <div class="feature card"><span>🔍</span><strong>Camera Zoom</strong><p>1× nunchi 3× varaku zoom, slider tho smooth ga.</p></div>
+  <div class="feature card"><span>✍️</span><strong>Air Writing</strong><p>Index finger tho screen meedha rayi, PNG ga save cheyyi.</p></div>
+  <div class="feature card"><span>🔒</span><strong>Private &amp; Free</strong><p>Antha nee device lone. No upload, no hardware, ₹0 cost.</p></div>
+</section>
+
 <footer class="footer">
-  Sign-to-Speech Translator v5 &middot; Works on phone &amp; laptop camera &middot; Needs HTTPS or localhost for camera access
+  Sign-to-Speech Translator v6 &middot; Works on phone &amp; laptop camera &middot; Needs HTTPS or localhost for camera access
 </footer>
 
-<script src="js/gestures.js?v=5"></script>
-<script src="js/app.js?v=5"></script>
+<script src="js/gestures.js?v=6"></script>
+<script src="js/app.js?v=6"></script>
 </body>
 </html>
