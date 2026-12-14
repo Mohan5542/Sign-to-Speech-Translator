@@ -5,7 +5,7 @@
  */
 "use strict";
 const assert = require("assert");
-const { classify, fingerStates, patternOf } = require("../js/gestures.js");
+const { classify, classifyHands, fingerStates, patternOf } = require("../js/gestures.js");
 
 function makeHand(states, opts = {}) {
   // states: [thumb, index, middle, ring, pinky] booleans
@@ -72,4 +72,30 @@ for (const c of cases) {
 
 assert.strictEqual(classify(null), null);
 assert.strictEqual(classify([]), null);
-console.log(`\nAll ${passed} gesture cases passed.`);
+
+// --- Two-hand cases ---
+function hand(states, opts) {
+  return makeHand(states.map(Boolean), opts || {});
+}
+const twoHandCases = [
+  { hands: [[1,1,1,1,1], [1,1,1,1,1]], expect: "thankyou" },
+  { hands: [[0,0,0,0,0], [0,0,0,0,0]], expect: "emergency" },
+  { hands: [[1,0,0,0,0], [1,0,0,0,0]], expect: "excellent" },
+  { hands: [[0,1,1,0,0], [0,1,1,0,0]], expect: "happy" },
+  { hands: [[0,1,1,1,1], [0,1,1,1,1]], expect: "stop" },
+  { hands: [[1,1,1,1,1], [0,0,0,0,0]], expect: "hello+help" },
+  { hands: [[0,1,0,0,0], [0,1,0,0,0]], expect: "one" },
+  { hands: [[1,1,1,1,1], [0,0,1,0,0]], expect: "hello" },
+  { hands: [[1,1,1,1,1]], expect: "hello" },
+  { hands: [], expect: null }
+];
+let twoPassed = 0;
+for (const c of twoHandCases) {
+  const got = classifyHands(c.hands.map((s) => hand(s)));
+  const gotId = got ? got.id : null;
+  assert.strictEqual(gotId, c.expect, `two-hand ${JSON.stringify(c.hands)}: expected ${c.expect}, got ${gotId}`);
+  twoPassed++;
+  console.log(`ok two-hand ${JSON.stringify(c.hands)} -> ${gotId} (${got ? got.phrase : "-"})`);
+}
+
+console.log(`\nAll ${passed} one-hand + ${twoPassed} two-hand gesture cases passed.`);

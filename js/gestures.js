@@ -110,13 +110,72 @@
     return { id: g.id, label: g.label, phrase: g.phrase, pattern: pattern };
   }
 
+  /**
+   * Two-hand gestures: both hands showing the same shape together mean
+   * something stronger / different from one hand alone.
+   */
+  var TWO_HAND_GESTURES = [
+    { id: "thankyou", label: "Thank You", phrase: "Thank you so much", both: "hello", hint: "TWO hands: both open palms" },
+    { id: "emergency", label: "Emergency", phrase: "Emergency, help me now", both: "help", hint: "TWO hands: both closed fists" },
+    { id: "excellent", label: "Excellent", phrase: "Excellent", both: "yes", hint: "TWO hands: both thumbs up" },
+    { id: "happy", label: "Very Happy", phrase: "I am very happy", both: "peace", hint: "TWO hands: both V signs" },
+    { id: "stop", label: "Stop", phrase: "Stop, please", both: "wait", hint: "TWO hands: both four fingers up" }
+  ];
+
+  /**
+   * Classify one or two hands together.
+   * Input: array of landmark arrays (1 or 2 hands).
+   * - 1 hand  -> that hand's gesture.
+   * - 2 hands, same gesture -> the two-hand gesture if one exists,
+   *   otherwise that gesture once.
+   * - 2 hands, different gestures -> both phrases spoken in order,
+   *   e.g. Hello + Help = "Hello. Help me, please."
+   * - 2 hands, only one recognised -> the recognised gesture.
+   */
+  function classifyHands(handsLandmarks) {
+    if (!handsLandmarks || !handsLandmarks.length) return null;
+    var found = [];
+    for (var i = 0; i < Math.min(handsLandmarks.length, 2); i++) {
+      var g = classify(handsLandmarks[i]);
+      if (g) found.push(g);
+    }
+    if (!found.length) return null;
+    if (found.length === 1) return found[0];
+
+    var a = found[0], b = found[1];
+    if (a.id === b.id) {
+      for (var j = 0; j < TWO_HAND_GESTURES.length; j++) {
+        if (TWO_HAND_GESTURES[j].both === a.id) {
+          var t = TWO_HAND_GESTURES[j];
+          return { id: t.id, label: t.label, phrase: t.phrase, pattern: a.pattern + "+" + b.pattern, hands: 2 };
+        }
+      }
+      return { id: a.id, label: a.label, phrase: a.phrase, pattern: a.pattern + "+" + b.pattern, hands: 2 };
+    }
+
+    return {
+      id: a.id + "+" + b.id,
+      label: a.label + " + " + b.label,
+      phrase: a.phrase + ". " + b.phrase,
+      pattern: a.pattern + "+" + b.pattern,
+      hands: 2
+    };
+  }
+
   var ALL_GESTURES = GESTURES.concat([
     { id: "ok", label: "OK / Good", phrase: "OK, good", pattern: "pinch", hint: "Thumb + index touch, three fingers up" },
     { id: "yes", label: "Yes", phrase: "Yes, please", pattern: "10000", hint: "Thumbs up" },
     { id: "no", label: "No", phrase: "No, thank you", pattern: "10000", hint: "Thumbs down" }
-  ]);
+  ]).concat(TWO_HAND_GESTURES);
 
-  var api = { classify: classify, fingerStates: fingerStates, patternOf: patternOf, GESTURES: ALL_GESTURES };
+  var api = {
+    classify: classify,
+    classifyHands: classifyHands,
+    fingerStates: fingerStates,
+    patternOf: patternOf,
+    GESTURES: ALL_GESTURES,
+    TWO_HAND_GESTURES: TWO_HAND_GESTURES
+  };
   global.SignGestures = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

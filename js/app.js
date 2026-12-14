@@ -120,25 +120,29 @@
     ctx.save();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    var landmarks = results.multiHandLandmarks && results.multiHandLandmarks[0];
-    if (landmarks && window.drawConnectors && window.drawLandmarks && window.HAND_CONNECTIONS) {
-      drawConnectors(ctx, landmarks, HAND_CONNECTIONS, { color: "#7ea4f8", lineWidth: 3 });
-      drawLandmarks(ctx, landmarks, { color: "#facc15", lineWidth: 1, radius: 3 });
+    var handsList = (results.multiHandLandmarks || []).slice(0, 2);
+    if (window.drawConnectors && window.drawLandmarks && window.HAND_CONNECTIONS) {
+      var colours = ["#7ea4f8", "#4ade80"];
+      handsList.forEach(function (landmarks, i) {
+        drawConnectors(ctx, landmarks, HAND_CONNECTIONS, { color: colours[i % 2], lineWidth: 3 });
+        drawLandmarks(ctx, landmarks, { color: "#facc15", lineWidth: 1, radius: 3 });
+      });
     }
     ctx.restore();
 
-    if (!landmarks) {
+    if (!handsList.length) {
       candidateId = null;
       holdRing.hidden = true;
-      setStatus("Camera on — no hand seen. Show one hand to the camera.");
+      setStatus("Camera on — no hand seen. Show one or two hands to the camera.");
       return;
     }
 
-    var gesture = window.SignGestures.classify(landmarks);
+    var gesture = window.SignGestures.classifyHands(handsList);
     if (!gesture) {
       candidateId = null;
       holdRing.hidden = true;
-      setStatus("Hand seen, gesture not recognised. Try a gesture from the guide.");
+      setStatus(handsList.length + (handsList.length === 2 ? " hands" : " hand") +
+        " seen, gesture not recognised. Try a gesture from the guide.");
       return;
     }
 
@@ -209,7 +213,7 @@
       }
     });
     hands.setOptions({
-      maxNumHands: 1,
+      maxNumHands: 2,
       modelComplexity: 1,
       minDetectionConfidence: 0.6,
       minTrackingConfidence: 0.6

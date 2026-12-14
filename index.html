@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sign-to-Speech Translator</title>
 <meta name="description" content="Real-time hand gesture recognition that speaks selected signs aloud. Runs fully in the browser with your phone or laptop camera. No hardware, no cost.">
-<link rel="stylesheet" href="css/style.css?v=3">
+<link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
 <header class="topbar">
@@ -27,7 +27,7 @@
       <div class="video-placeholder" id="placeholder">
         <div class="placeholder-icon" aria-hidden="true">📷</div>
         <p><strong>Camera is off</strong></p>
-        <p class="muted">Start the camera, show one hand gesture,<br>and hold it for about 1 second.</p>
+        <p class="muted">Start the camera, show one or two hand gestures,<br>and hold it for about 1 second.</p>
       </div>
       <div class="hold-ring" id="holdRing" hidden><span id="holdLabel">Hold…</span></div>
     </div>
@@ -53,7 +53,7 @@
     <div class="camera-help" id="cameraHelp" hidden></div>
 
     <div class="tips">
-      <strong>For best results:</strong> good light, plain background, one hand,
+      <strong>For best results:</strong> good light, plain background, one or two hands,
       palm facing the camera, hold each gesture steady for ~1 second.
     </div>
   </section>
@@ -91,10 +91,10 @@
 </main>
 
 <footer class="footer">
-  Sign-to-Speech Translator v3 &middot; Works on phone &amp; laptop camera &middot; Needs HTTPS or localhost for camera access
+  Sign-to-Speech Translator v4 &middot; Works on phone &amp; laptop camera &middot; Needs HTTPS or localhost for camera access
 </footer>
 
-<script src="js/gestures.js?v=3"></script>
-<script src="js/app.js?v=3"></script>
+<script src="js/gestures.js?v=4"></script>
+<script src="js/app.js?v=4"></script>
 </body>
 </html>

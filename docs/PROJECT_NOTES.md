@@ -41,9 +41,12 @@ laptop is available.
 6. **UI module** — live overlay, result display, gesture guide with
    demo mode, spoken history.
 
-## Gesture set (13)
-Hello, Help Me, Yes, No, OK / Good, One, Peace / Two, Water, Food,
-Wait Please, Call My Family, I Love You, Great.
+## Gesture set (13 one-hand + 5 two-hand)
+One hand: Hello, Help Me, Yes, No, OK / Good, One, Peace / Two, Water,
+Food, Wait Please, Call My Family, I Love You, Great.
+Two hands: both open palms = Thank You, both fists = Emergency, both
+thumbs up = Excellent, both V signs = Very Happy, both four fingers
+up = Stop. Two different gestures speak both phrases in order.
 
 ## Advantages
 - Zero hardware cost; works on an existing phone/laptop.
@@ -53,7 +56,7 @@ Wait Please, Call My Family, I Love You, Great.
 
 ## Limitations
 - Fixed gesture set only; not a full sign-language translator.
-- One hand; no two-handed signs or sentences.
+- No full sentences; two different gestures speak both phrases.
 - Needs good light and the hand fully in frame.
 
 ## Viva Q&A (short)

@@ -14,8 +14,12 @@ anywhere.
 
 - 📷 Live camera gesture recognition (MediaPipe Hands, 21 landmarks)
 - 🔊 Speaks the phrase aloud (browser speech synthesis) and shows it on screen
-- ✋ 13 gestures: Hello, Help Me, Yes, No, OK / Good, One, Peace,
+- ✋ 13 one-hand gestures: Hello, Help Me, Yes, No, OK / Good, One, Peace,
   Water, Food, Wait Please, Call My Family, I Love You, Great
+- 🙌 5 two-hand gestures: both open palms = Thank You, both fists =
+  Emergency, both thumbs up = Excellent, both V signs = Very Happy,
+  both four fingers up = Stop. Two different gestures together speak
+  both phrases in order (e.g. Hello + Help).
 - ⏱️ Hold-to-confirm (~1 second) so half-formed gestures don't speak
   the wrong word, plus a cooldown so a gesture doesn't repeat itself
 - 🖐️ Hand skeleton overlay so you can see what the camera sees
@@ -46,7 +50,7 @@ library from CDN.
 ## How to use
 
 1. Tap **Start Camera** and allow camera permission.
-2. Show **one hand**, palm facing the camera, in good light.
+2. Show **one or two hands**, palms facing the camera, in good light.
 3. Hold a gesture from the guide steady for about **1 second**.
 4. The phrase appears on screen and is spoken aloud.
 
@@ -105,7 +109,6 @@ node tests/gestures.test.js
 
 - Recognises a **fixed set of selected gestures** — it is not a full
   sign-language translator and does not understand sentences.
-- One hand only; two-handed signs are not supported.
 - Accuracy drops in low light, with fast hand movement, or when the
   hand is partly outside the frame.
 - Similar-looking gestures can be confused; the guide uses clearly
@@ -113,7 +116,7 @@ node tests/gestures.test.js
 
 ## Future scope
 
-- More gestures, including two-handed signs
+- More gestures and sign combinations
 - Sentence building from a sequence of gestures
 - Telugu / Hindi voice output
 - Custom gesture training per user
