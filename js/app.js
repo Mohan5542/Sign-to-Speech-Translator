@@ -63,9 +63,15 @@
   var drawColor = "#facc15";
   var lastDrawPoint = null;
   var smoothPoint = null;
+  var penMissFrames = 0;
   var undoStack = [];
 
-  function setStatus(text) { statusEl.textContent = text; }
+  var lastStatusText = "";
+  function setStatus(text) {
+    if (text === lastStatusText) return; // avoid layout work every frame
+    lastStatusText = text;
+    statusEl.textContent = text;
+  }
 
   function showCameraHelp(title, steps) {
     cameraHelp.hidden = false;
@@ -188,35 +194,73 @@
     ctx.stroke();
     ctx.restore();
 
-    var penDown = states && states[1] && !states[2] && !states[3] && !states[4];
+    // Relaxed pen rule: index up + middle folded is enough (ring/pinky
+    // ignored), so natural pointing does not break the stroke.
+    var penDown = states && states[1] && !states[2];
     if (penDown) {
-      var raw = { x: tip.x * drawCanvas.width, y: tip.y * drawCanvas.height };
+      penMissFrames = 0;
+      // Active zone: map the middle 84% of the camera to the full canvas
+      // so corners are reachable without leaving the frame.
+      var mx = Math.min(1, Math.max(0, (tip.x - 0.08) / 0.84));
+      var my = Math.min(1, Math.max(0, (tip.y - 0.08) / 0.84));
+      var raw = { x: mx * drawCanvas.width, y: my * drawCanvas.height };
       if (!smoothPoint) {
         smoothPoint = raw;
         pushUndo();
       } else {
-        smoothPoint = {
-          x: smoothPoint.x + (raw.x - smoothPoint.x) * 0.55,
-          y: smoothPoint.y + (raw.y - smoothPoint.y) * 0.55
-        };
+        // Adaptive smoothing: fast moves follow closely (no lag),
+        // slow moves stay steady (no jitter).
+        var dx = raw.x - smoothPoint.x;
+        var dy = raw.y - smoothPoint.y;
+        var dist = Math.sqrt(dx * dx + dy * dy);
+        var k = dist > 60 ? 0.92 : dist > 25 ? 0.78 : 0.55;
+        smoothPoint = { x: smoothPoint.x + dx * k, y: smoothPoint.y + dy * k };
       }
       drawLineTo(smoothPoint);
       setStatus("✍️ Rayistunnav… aapali ante fist / open palm chupinchu.");
+    } else if (lastDrawPoint && penMissFrames < 5) {
+      // Grace frames: a 1–2 frame detection flicker must not cut the line.
+      penMissFrames++;
     } else {
+      penMissFrames = 0;
       penUp();
       setStatus("✍️ Pen up. Rayali ante ☝️ index finger matrame up pettu.");
     }
   }
 
+  var fpsBadge = document.getElementById("fpsBadge");
+  var lastFrameAt = 0;
+  var fpsEma = 0;
+  var fpsShownAt = 0;
+  function updateFps() {
+    var now = performance.now();
+    if (lastFrameAt) {
+      var fps = 1000 / Math.max(1, now - lastFrameAt);
+      fpsEma = fpsEma ? fpsEma * 0.85 + fps * 0.15 : fps;
+      if (now - fpsShownAt > 500) {
+        fpsShownAt = now;
+        fpsBadge.hidden = false;
+        fpsBadge.textContent = Math.round(fpsEma) + " FPS";
+      }
+    }
+    lastFrameAt = now;
+  }
+
   function onResults(results) {
     if (!running) return;
-    canvas.width = video.videoWidth || 640;
-    canvas.height = video.videoHeight || 480;
+    updateFps();
+    var vw = video.videoWidth || 640;
+    var vh = video.videoHeight || 480;
+    if (canvas.width !== vw || canvas.height !== vh) {
+      canvas.width = vw;   // resizing resets the canvas: only when changed
+      canvas.height = vh;
+    }
     ctx.save();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     var handsList = (results.multiHandLandmarks || []).slice(0, 2);
-    if (window.drawConnectors && window.drawLandmarks && window.HAND_CONNECTIONS) {
+    // In draw mode skip the full skeleton (faster + cleaner); cursor dot only.
+    if (!drawMode && window.drawConnectors && window.drawLandmarks && window.HAND_CONNECTIONS) {
       var colours = ["#7ea4f8", "#4ade80"];
       handsList.forEach(function (landmarks, i) {
         drawConnectors(ctx, landmarks, HAND_CONNECTIONS, { color: colours[i % 2], lineWidth: 3 });
@@ -316,20 +360,30 @@
     });
     hands.setOptions({
       maxNumHands: 2,
-      modelComplexity: 1,
-      minDetectionConfidence: 0.6,
-      minTrackingConfidence: 0.6
+      modelComplexity: 0, // lite model: much faster, drawing feels instant
+      minDetectionConfidence: 0.5,
+      minTrackingConfidence: 0.5
     });
     hands.onResults(onResults);
     return true;
   }
+
+  // Send a small 640x360 copy to MediaPipe: landmarks are normalised,
+  // so accuracy stays while inference runs far faster than full 720p.
+  var sendCanvas = document.createElement("canvas");
+  sendCanvas.width = 640;
+  sendCanvas.height = 360;
+  var sendCtx = sendCanvas.getContext("2d", { willReadFrequently: true });
 
   function frameLoop() {
     if (!running) return;
     rafId = requestAnimationFrame(frameLoop);
     if (frameBusy || !hands || video.readyState < 2) return;
     frameBusy = true;
-    hands.send({ image: video }).then(function () {
+    try {
+      sendCtx.drawImage(video, 0, 0, sendCanvas.width, sendCanvas.height);
+    } catch (e) { /* frame not ready yet */ }
+    hands.send({ image: sendCanvas }).then(function () {
       frameBusy = false;
     }).catch(function () {
       frameBusy = false;
@@ -486,6 +540,9 @@
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     placeholder.style.display = "grid";
     liveBadge.hidden = true;
+    fpsBadge.hidden = true;
+    lastFrameAt = 0;
+    fpsEma = 0;
     penUp();
     holdRing.hidden = true;
     candidateId = null;
@@ -603,6 +660,34 @@
     setZoom(zoomLevel + (e.deltaY < 0 ? 0.15 : -0.15));
   }, { passive: false });
   setZoom(1);
+
+  /* ---------- Full screen camera ---------- */
+  var fullscreenBtn = document.getElementById("fullscreenBtn");
+  function toggleFullscreen() {
+    if (document.fullscreenElement) {
+      document.exitFullscreen();
+    } else if (videoWrap.requestFullscreen) {
+      videoWrap.requestFullscreen().catch(function () {
+        setStatus("Full screen ee browser lo support ledu.");
+      });
+    }
+  }
+  fullscreenBtn.addEventListener("click", toggleFullscreen);
+  document.getElementById("fsExit").addEventListener("click", toggleFullscreen);
+  document.getElementById("fsZoomIn").addEventListener("click", function () { setZoom(zoomLevel + 0.25); });
+  document.getElementById("fsZoomOut").addEventListener("click", function () { setZoom(zoomLevel - 0.25); });
+  document.getElementById("fsDrawToggle").addEventListener("click", function () { drawToggle.click(); });
+  document.getElementById("fsClearDraw").addEventListener("click", function () {
+    document.getElementById("clearDraw").click();
+  });
+  document.addEventListener("fullscreenchange", function () {
+    fullscreenBtn.textContent = document.fullscreenElement ? "⛶ Exit Full Screen" : "⛶ Full Screen";
+  });
+  document.addEventListener("keydown", function (e) {
+    if ((e.key === "f" || e.key === "F") && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
+      toggleFullscreen();
+    }
+  });
 
   /* ---------- Air writing controls ---------- */
   drawToggle.addEventListener("click", function () {

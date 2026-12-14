@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sign-to-Speech Translator — Hand Gestures, Air Writing &amp; Voice</title>
 <meta name="description" content="Real-time hand gesture recognition that speaks selected signs aloud, with two-hand gestures, camera zoom and air writing. Runs fully in the browser with your phone or laptop camera. No hardware, no cost.">
-<link rel="stylesheet" href="css/style.css?v=6">
+<link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body>
 
@@ -54,8 +54,16 @@
         <p class="muted">Start the camera, show one or two hand gestures,<br>and hold it for about 1 second.</p>
       </div>
       <span class="cam-badge left" id="liveBadge" hidden>● LIVE</span>
+      <span class="cam-badge fps" id="fpsBadge" hidden>– FPS</span>
       <span class="cam-badge right" id="zoomBadge">1.0×</span>
       <div class="hold-ring" id="holdRing" hidden><span id="holdLabel">Hold…</span></div>
+      <div class="fs-controls" aria-label="Fullscreen controls">
+        <button id="fsZoomOut" type="button">− Zoom</button>
+        <button id="fsZoomIn" type="button">+ Zoom</button>
+        <button id="fsDrawToggle" type="button">✍️ Air Writing</button>
+        <button id="fsClearDraw" type="button">🧹 Clear</button>
+        <button id="fsExit" type="button">✕ Exit Full Screen</button>
+      </div>
     </div>
 
     <div class="toolbar" aria-label="Camera tools">
@@ -67,7 +75,10 @@
         <span class="zoom-value" id="zoomValue">1.0×</span>
         <button id="zoomReset" class="tool-btn wide" type="button">Reset</button>
       </div>
-      <button id="drawToggle" class="tool-btn draw-toggle" type="button" aria-pressed="false">✍️ Air Writing: OFF</button>
+      <div class="tool-group">
+        <button id="drawToggle" class="tool-btn draw-toggle" type="button" aria-pressed="false">✍️ Air Writing: OFF</button>
+        <button id="fullscreenBtn" class="tool-btn wide" type="button">⛶ Full Screen</button>
+      </div>
     </div>
 
     <div class="draw-panel" id="drawPanel" hidden>
@@ -174,10 +185,10 @@
 </section>
 
 <footer class="footer">
-  Sign-to-Speech Translator v6 &middot; Works on phone &amp; laptop camera &middot; Needs HTTPS or localhost for camera access
+  Sign-to-Speech Translator v7 &middot; Works on phone &amp; laptop camera &middot; Needs HTTPS or localhost for camera access
 </footer>
 
-<script src="js/gestures.js?v=6"></script>
-<script src="js/app.js?v=6"></script>
+<script src="js/gestures.js?v=7"></script>
+<script src="js/app.js?v=7"></script>
 </body>
 </html>
